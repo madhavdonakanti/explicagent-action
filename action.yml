@@ -1,0 +1,51 @@
+name: 'Explicagent AI Agent DOM Optimizer'
+description: 'Refactors React frontends for non-vision AI agents and generates an /llms.txt navigation roadmap.'
+author: 'Explicagent'
+branding:
+  icon: 'code'
+  color: 'blue'
+
+inputs:
+  license_key:
+    description: 'Your Explicagent license key'
+    required: true
+  gemini_api_key:
+    description: 'Your Google Gemini API key (BYOK)'
+    required: true
+  target_dir:
+    description: 'Directory containing the React frontend source files'
+    required: false
+    default: './src'
+  server_url:
+    description: 'Explicagent hosted API URL'
+    required: false
+    default: 'https://explicagent-api.onrender.com'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Trigger Explicagent API Engine
+      shell: bash
+      env:
+        LICENSE_KEY: ${{ inputs.license_key }}
+        GEMINI_KEY: ${{ inputs.gemini_api_key }}
+        TARGET_DIR: ${{ inputs.target_dir }}
+        SERVER_URL: ${{ inputs.server_url }}
+      run: |
+        echo "Connecting to Explicagent API..."
+        RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "${SERVER_URL}/v1/refactor" \
+          -H "Content-Type: application/json" \
+          -H "X-License-Key: ${LICENSE_KEY}" \
+          -H "X-Gemini-Api-Key: ${GEMINI_KEY}" \
+          -d "{\"target_dir\": \"${TARGET_DIR}\"}")
+
+        HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+        BODY=$(echo "$RESPONSE" | sed '$d')
+
+        if [ "$HTTP_CODE" -ne 200 ]; then
+          echo "Explicagent API request failed with HTTP $HTTP_CODE"
+          echo "Response: $BODY"
+          exit 1
+        fi
+
+        echo "Explicagent DOM optimization completed successfully."
